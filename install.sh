@@ -78,6 +78,14 @@ system() {
 }
 
 services() {
+    # Otro gestor de login activo (SDDM en CachyOS, GDM...) ocupa
+    # display-manager.service y no deja habilitar greetd.
+    local dm; dm=$(basename "$(readlink /etc/systemd/system/display-manager.service 2>/dev/null)" 2>/dev/null || true)
+    if [[ -n $dm && $dm != greetd.service ]]; then
+        log "desactivando $dm (greetd lo sustituye)"
+        sudo systemctl disable "$dm"
+    fi
+
     log "servicios del sistema"
     sudo systemctl enable NetworkManager bluetooth power-profiles-daemon cups \
         sshd tailscaled docker scx_loader ananicy-cpp greetd

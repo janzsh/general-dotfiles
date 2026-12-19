@@ -25,7 +25,7 @@ nada: Quickshell recarga solo, sway y Hyprland con `mod+shift+c`.
 
 ## Usarlo
 
-Sobre un Arch recién instalado (con usuario, red y `[multilib]` activado en
+Sobre un Arch o CachyOS recién instalado (con usuario, red y `[multilib]` activado en
 `/etc/pacman.conf`):
 
 ```sh
@@ -48,6 +48,11 @@ repetir.
   deja un `.pacnew` al actualizar greetd, conserva estas líneas.
 - **Rendimiento.** zram con zstd, sysctl de CachyOS, `scx_lavd` (scx_loader),
   ananicy-cpp con reglas de CachyOS y gamemode (`gamemoderun %command%`).
+
+En CachyOS conviene instalar sin escritorio ("No Desktop"). Ya trae paru,
+multilib, ananicy-cpp y zram configurados; los archivos de `system/` aplican
+los mismos valores, así que no chocan. `install.sh services` desactiva SDDM
+(o el gestor de login que haya) para dejar greetd.
 
 Lo que depende del hardware (drivers de GPU, microcódigo, gestor de arranque)
 no está aquí: se elige al instalar Arch.
