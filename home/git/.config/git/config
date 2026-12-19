@@ -1,0 +1,9 @@
+[user]
+	name = janzsh
+	email = jczp.020401@gmail.com
+[init]
+	defaultBranch = main
+[pull]
+	rebase = true
+[includeIf "gitdir:~/Documents/efRouting/"]
+	path = efrouting

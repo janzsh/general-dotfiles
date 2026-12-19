@@ -1,0 +1,26 @@
+# AUR (con paru). Uno por línea; # comenta.
+
+# Escritorio
+swayfx                 # sway + blur, esquinas redondeadas y sombras
+wayfreeze              # congela la pantalla en capturas por región
+
+# Desarrollo
+jdk25-graalvm-ce-bin   # JDK por defecto (native-image para Spring Boot)
+mysql-clients84        # mysqldump para DBeaver
+bruno-bin
+intellij-idea-ultimate-edition
+vscodium-bin
+claude-code
+antigravity-cli
+
+# Navegadores
+ungoogled-chromium-bin
+google-chrome
+brave-bin
+zen-browser-bin
+
+# Juegos y sistema
+heroic-games-launcher-bin
+protonup-qt
+dwproton-bin
+cachyos-ananicy-rules

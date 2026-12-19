@@ -1,0 +1,29 @@
+# Repos oficiales (core, extra, multilib). Uno por línea; # comenta.
+
+# Base y terminal
+base-devel git stow unzip wget curl btop fastfetch iw jq socat
+zsh zsh-completions zsh-autosuggestions zsh-syntax-highlighting
+starship fzf zoxide direnv eza bat ripgrep fd github-cli
+kitty foot ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
+
+# Sistema
+networkmanager openssh tailscale cups bluez bluez-utils
+power-profiles-daemon upower udisks2 gvfs gvfs-mtp polkit
+pipewire pipewire-alsa pipewire-pulse wireplumber lib32-pipewire
+zram-generator scx-scheds scx-tools ananicy-cpp gamemode lib32-gamemode
+
+# Escritorio (sway/Hyprland + Quickshell + greetd)
+hyprland uwsm quickshell greetd cage swaybg
+grim slurp wl-clipboard cliphist hyprpicker brightnessctl
+xdg-desktop-portal-wlr xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+gnome-keyring hyprpolkitagent xdg-user-dirs xdg-utils
+nautilus papers loupe adwaita-icon-theme sound-theme-freedesktop flatpak
+
+# Desarrollo (los LSP y depuradores de Neovim los pone mason)
+neovim tree-sitter-cli imagemagick
+nodejs-lts-krypton npm bun python go rustup maven gradle cmake
+aws-cli-v2 docker docker-compose lazydocker podman
+
+# Apps
+firefox zed obsidian discord bitwarden dbeaver
+obs-studio ffmpeg vlc vlc-plugins-all spotify-launcher steam

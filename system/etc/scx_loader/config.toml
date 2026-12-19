@@ -1,0 +1,4 @@
+# Planificador sched-ext en espacio de usuario; lavd prioriza interactividad y juegos.
+# Cambiar en caliente: `scxctl switch -s bpfland` / `scxctl stop`.
+default_sched = "scx_lavd"
+default_mode = "Auto"

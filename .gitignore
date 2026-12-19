@@ -1,0 +1,6 @@
+# Sonidos personales del pomodoro (archivos de audio, no se versionan)
+home/quickshell/.config/quickshell/sounds/*
+!home/quickshell/.config/quickshell/sounds/.gitkeep
+
+# Caché de Python
+__pycache__/

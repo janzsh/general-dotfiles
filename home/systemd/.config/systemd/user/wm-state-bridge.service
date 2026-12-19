@@ -1,0 +1,16 @@
+# El bridge de Hyprland como servicio y no con exec_cmd: si muere (socat
+# pierde el socket...) systemd lo levanta otra vez en vez de dejar los
+# workspaces de Quickshell congelados hasta el próximo login.
+# HYPRLAND_INSTANCE_SIGNATURE llega por el import-environment de autostart.lua.
+[Unit]
+Description=Estado de Hyprland para Quickshell (~/.cache/wm-state.json)
+PartOf=hyprland-session.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/.config/hypr/scripts/wm-state-bridge.sh
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=hyprland-session.target

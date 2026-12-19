@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Greeter de greetd: Quickshell (greeter/shell.qml) dentro de cage, como el
+# usuario `greeter`. Lo lanza /etc/greetd/config.toml.
+set -euo pipefail
+
+GREETER_USER=janz
+STATE_DIR=/var/cache/greeter
+
+export HOME=$STATE_DIR
+export GREETER_STATE=$STATE_DIR/last-session
+export GREETER_CONFIG=$STATE_DIR/config.json
+export QT_QPA_PLATFORM=wayland
+export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+# Teclado del greeter: el mismo que la consola (la-latin1 = latam).
+export XKB_DEFAULT_LAYOUT=latam
+
+# Sesiones disponibles, leídas en cada arranque de /usr/share/wayland-sessions.
+# hyprland.desktop se omite si existe la variante uwsm, que es la que se usa.
+sessions=/usr/share/wayland-sessions
+display=$(getent passwd "$GREETER_USER" | cut -d: -f5 | cut -d, -f1)
+for f in "$sessions"/*.desktop; do
+    [[ $(basename "$f") == hyprland.desktop && -e $sessions/hyprland-uwsm.desktop ]] && continue
+    jq -n \
+        --arg name "$(sed -n 's/^Name=//p' "$f" | head -1)" \
+        --arg exec "$(sed -n 's/^Exec=//p' "$f" | head -1)" \
+        --arg dn "$(sed -n 's/^DesktopNames=//p' "$f" | head -1)" \
+        '{ name: $name, exec: $exec, desktopNames: $dn }'
+done | jq -s --arg user "$GREETER_USER" --arg display "${display:-$GREETER_USER}" \
+    '{ user: $user, displayName: $display, sessions: . }' > "$GREETER_CONFIG"
+
+exec cage -d -s -m last -- qs -p /usr/local/share/greeter

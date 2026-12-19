@@ -1,0 +1,59 @@
+# dotfiles
+
+Mi escritorio en Arch Linux: sway (swayfx) y Hyprland con una shell propia en
+Quickshell, greeter de greetd también en Quickshell, temas en caliente,
+kitty, zsh y Neovim.
+
+Sucesor de [nixos-dotfiles](https://github.com/janzsh/nixos-dotfiles), que ya
+no se mantiene. La config de las apps es la misma; lo que allí declaraba Nix
+aquí son listas de paquetes, enlaces de Stow y archivos de `/etc`.
+
+## Estructura
+
+```
+home/        un paquete de Stow por app; se enlaza tal cual a ~
+  sway/  hyprland/  quickshell/  kitty/  nvim/  theme/
+  zsh/  shell/ (.profile)  git/  bat/  xdg/  systemd/ (units de usuario)  portals/
+greeter/     shell.qml del login (se copia a /usr/local/share/greeter)
+system/      archivos de / : greetd, PAM, zram, sysctl, scx_loader, locale...
+packages/    pacman.txt y aur.txt
+install.sh   instalador por pasos
+```
+
+Los enlaces apuntan al repo, así que editar la config no requiere reinstalar
+nada: Quickshell recarga solo, sway y Hyprland con `mod+shift+c`.
+
+## Usarlo
+
+Sobre un Arch recién instalado (con usuario, red y `[multilib]` activado en
+`/etc/pacman.conf`):
+
+```sh
+git clone git@github.com:janzsh/dotfiles.git ~/dotfiles
+cd ~/dotfiles
+./install.sh all
+```
+
+O por pasos: `packages`, `link`, `system`, `services`. Cada uno se puede
+repetir.
+
+- **Paquetes.** `pacman.txt` con pacman y `aur.txt` con paru (se instala solo
+  si falta). Rust va con rustup y el JDK por defecto es GraalVM (archlinux-java).
+- **Neovim.** Los LSP, formateadores, depuradores y jars de Java los instala
+  mason al abrir Neovim (`lua/plugins/lsp/mason.lua`); los runtimes vienen del
+  sistema.
+- **Greeter.** `/usr/local/bin/greeter` genera la lista de sesiones desde
+  `/usr/share/wayland-sessions` en cada arranque y lanza Quickshell en cage.
+  `system/etc/pam.d/greetd` añade gnome-keyring al PAM de greetd; si pacman
+  deja un `.pacnew` al actualizar greetd, conserva estas líneas.
+- **Rendimiento.** zram con zstd, sysctl de CachyOS, `scx_lavd` (scx_loader),
+  ananicy-cpp con reglas de CachyOS y gamemode (`gamemoderun %command%`).
+
+Lo que depende del hardware (drivers de GPU, microcódigo, gestor de arranque)
+no está aquí: se elige al instalar Arch.
+
+## Temas
+
+`theme list | set <nombre> | next | prev` (o `mod+shift+t`). Los temas viven
+en `home/theme/.config/theme/themes/` y se renderizan a `~/.cache/theme` para
+Quickshell, sway, Hyprland, kitty, starship y fzf.

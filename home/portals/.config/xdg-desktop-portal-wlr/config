@@ -1,0 +1,4 @@
+# El portal wlr necesita un selector de pantalla: slurp (clic en el monitor).
+[screencast]
+chooser_type=simple
+chooser_cmd=slurp -f %o -or

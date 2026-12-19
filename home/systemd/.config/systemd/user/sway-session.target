@@ -1,0 +1,7 @@
+# sway no activa graphical-session.target por sí solo; sin él los servicios
+# de usuario de los portales y del agente polkit no arrancan.
+[Unit]
+Description=sway compositor session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
