@@ -1,12 +1,12 @@
-# dotfiles
+# general-dotfiles
 
 Mi escritorio en Arch Linux: sway (swayfx) y Hyprland con una shell propia en
 Quickshell, greeter de greetd también en Quickshell, temas en caliente,
 kitty, zsh y Neovim.
 
-Sucesor de [nixos-dotfiles](https://github.com/janzsh/nixos-dotfiles), que ya
-no se mantiene. La config de las apps es la misma; lo que allí declaraba Nix
-aquí son listas de paquetes, enlaces de Stow y archivos de `/etc`.
+Versión para Arch de [dotfiles](https://github.com/janzsh/dotfiles) (NixOS).
+La config de las apps es la misma; lo que allí declara Nix aquí son listas de
+paquetes, enlaces de Stow y archivos de `/etc`.
 
 ## Estructura
 
@@ -30,7 +30,7 @@ Sobre un Arch o CachyOS recién instalado (con usuario, red y `[multilib]` activ
 `/etc/pacman.conf`):
 
 ```sh
-git clone git@github.com:janzsh/dotfiles.git ~/dotfiles
+git clone git@github.com:janzsh/general-dotfiles.git ~/dotfiles
 cd ~/dotfiles
 ./install.sh all
 ```
