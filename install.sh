@@ -10,7 +10,7 @@
 set -euo pipefail
 
 DOTFILES="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-STOW_PACKAGES=(shell zsh git bat xdg systemd portals sway hyprland quickshell kitty nvim theme)
+STOW_PACKAGES=(shell zsh git bat xdg systemd portals nix direnv sway hyprland quickshell kitty nvim theme)
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 
@@ -42,6 +42,16 @@ packages() {
     # GraalVM como JDK por defecto (JAVA_HOME=/usr/lib/jvm/default, ver ~/.profile).
     local graal; graal=$(archlinux-java status | awk '/graalvm/ {print $1; exit}')
     [[ -n $graal ]] && sudo archlinux-java set "$graal"
+
+    # Nix: daemon + grupo nix-users (para usarlo sin sudo) + nix-direnv.
+    sudo systemctl enable --now nix-daemon.socket
+    sudo usermod -aG nix-users "$USER"
+    # sg: el grupo nuevo aún no aplica a esta sesión.
+    if ! sg nix-users -c 'nix profile list' 2>/dev/null | grep -q nix-direnv; then
+        log "nix-direnv (nix profile)"
+        sg nix-users -c 'nix --extra-experimental-features "nix-command flakes" profile add nixpkgs#nix-direnv' \
+            || sg nix-users -c 'nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#nix-direnv'
+    fi
 }
 
 link() {
@@ -49,7 +59,7 @@ link() {
     mkdir -p ~/.config ~/.config/systemd/user ~/.npm-global
     # --no-folding en los paquetes que comparten carpeta con otros (systemd,
     # xdg-desktop-portal...) para no convertir ~/.config/<x> en un enlace.
-    stow -d "$DOTFILES/home" -t ~ --restow --no-folding shell zsh git bat xdg systemd portals
+    stow -d "$DOTFILES/home" -t ~ --restow --no-folding shell zsh git bat xdg systemd portals nix direnv
     stow -d "$DOTFILES/home" -t ~ --restow sway hyprland quickshell kitty nvim theme
     xdg-user-dirs-update
     ~/.config/theme/bin/theme apply || true

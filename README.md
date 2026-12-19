@@ -14,6 +14,7 @@ aquí son listas de paquetes, enlaces de Stow y archivos de `/etc`.
 home/        un paquete de Stow por app; se enlaza tal cual a ~
   sway/  hyprland/  quickshell/  kitty/  nvim/  theme/
   zsh/  shell/ (.profile)  git/  bat/  xdg/  systemd/ (units de usuario)  portals/
+  nix/ (nix.conf)  direnv/ (nix-direnv)
 greeter/     shell.qml del login (se copia a /usr/local/share/greeter)
 system/      archivos de / : greetd, PAM, zram, sysctl, scx_loader, locale...
 packages/    pacman.txt y aur.txt
@@ -39,6 +40,10 @@ repetir.
 
 - **Paquetes.** `pacman.txt` con pacman y `aur.txt` con paru (se instala solo
   si falta). Rust va con rustup y el JDK por defecto es GraalVM (archlinux-java).
+- **Nix.** El paquete `nix` de Arch como gestor extra: `nix shell nixpkgs#x`,
+  flakes y nix-direnv (`use flake` en un `.envrc`).
+- **Node.** El del sistema es el LTS (lo usan Mason y los LSP); fnm cambia de
+  versión solo al entrar a un proyecto con `.nvmrc` o `.node-version`.
 - **Neovim.** Los LSP, formateadores, depuradores y jars de Java los instala
   mason al abrir Neovim (`lua/plugins/lsp/mason.lua`); los runtimes vienen del
   sistema.

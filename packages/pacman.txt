@@ -4,7 +4,7 @@
 base-devel git stow unzip wget curl btop fastfetch iw jq socat
 zsh zsh-completions zsh-autosuggestions zsh-syntax-highlighting
 starship fzf zoxide direnv eza bat ripgrep fd github-cli
-kitty foot ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
+kitty ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 
 # Sistema
 networkmanager openssh tailscale cups bluez bluez-utils
@@ -21,8 +21,9 @@ nautilus papers loupe adwaita-icon-theme sound-theme-freedesktop flatpak
 
 # Desarrollo (los LSP y depuradores de Neovim los pone mason)
 neovim tree-sitter-cli imagemagick
-nodejs-lts-krypton npm bun python go rustup maven gradle cmake
+nodejs-lts-krypton npm fnm bun python go rustup maven gradle cmake
 aws-cli-v2 docker docker-compose lazydocker podman
+nix                    # gestor de paquetes de Nix (nix shell, flakes, nix-direnv)
 
 # Apps
 firefox zed obsidian discord bitwarden dbeaver

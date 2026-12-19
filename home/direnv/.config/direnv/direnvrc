@@ -1,0 +1,4 @@
+# nix-direnv (instalado con `nix profile`, ver install.sh): `use flake` /
+# `use nix` en un .envrc con caché, sin re-evaluar en cada cd.
+nix_direnv="$HOME/.nix-profile/share/nix-direnv/direnvrc"
+[[ -r $nix_direnv ]] && source "$nix_direnv"

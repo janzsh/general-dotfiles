@@ -42,6 +42,10 @@ precmd_functions+=(_theme_reload)
 source <(fzf --zsh)
 eval "$(zoxide init zsh --cmd cd)"   # `cd` inteligente (cd foo salta por frecuencia)
 eval "$(direnv hook zsh)"
+# Versiones de Node por proyecto: cambia sola al entrar a una carpeta con
+# .nvmrc o .node-version. Fuera de ellas queda el node del sistema
+# (nodejs-lts-krypton), que es el que usan Mason y los LSP.
+eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell zsh)"
 eval "$(starship init zsh)"
 
 # Plugins (pacman). syntax-highlighting debe ir al final.
