@@ -5,11 +5,12 @@ local function wallpaper()
     local bg = theme.bg
     local color = bg:match("^(#%x+) solid_color")
     local path = bg:match("^(.-) fill$")
-    hl.exec_cmd("pkill -x swaybg")
+    -- En un solo comando: por separado corren a la vez y pkill mata al nuevo.
+    local restart = "pkill -x swaybg; exec "
     if path then
-        hl.exec_cmd("swaybg -m fill -i '" .. path .. "'")
+        hl.exec_cmd(restart .. "swaybg -m fill -i '" .. path .. "'")
     elseif color then
-        hl.exec_cmd("swaybg -c '" .. color .. "'")
+        hl.exec_cmd(restart .. "swaybg -c '" .. color .. "'")
     end
 end
 
