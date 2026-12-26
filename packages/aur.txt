@@ -24,3 +24,6 @@ heroic-games-launcher-bin
 protonup-qt
 dwproton-bin
 cachyos-ananicy-rules
+
+# Música
+pear-desktop           # YouTube Music (AdBlocker, SponsorBlock, MPRIS)

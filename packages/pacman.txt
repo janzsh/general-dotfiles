@@ -27,4 +27,4 @@ nix                    # gestor de paquetes de Nix (nix shell, flakes, nix-diren
 
 # Apps
 firefox zed obsidian discord bitwarden dbeaver
-obs-studio ffmpeg vlc vlc-plugins-all spotify-launcher steam
+obs-studio ffmpeg vlc vlc-plugins-all steam

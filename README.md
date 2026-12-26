@@ -66,4 +66,4 @@ no está aquí: se elige al instalar Arch.
 
 `theme list | set <nombre> | next | prev` (o `mod+shift+t`). Los temas viven
 en `home/theme/.config/theme/themes/` y se renderizan a `~/.cache/theme` para
-Quickshell, sway, Hyprland, kitty, starship y fzf.
+Quickshell, sway, Hyprland, kitty, starship, fzf y Pear Desktop.

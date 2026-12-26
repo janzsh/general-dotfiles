@@ -15,6 +15,7 @@
 #   kitty.conf     -> kitty (include + SIGUSR1 recarga las terminales abiertas)
 #   starship.toml  -> starship (STARSHIP_CONFIG, se relee en cada prompt)
 #   fzf.zsh        -> zsh (se re-source en cada prompt, ver ~/.zshrc)
+#   pear.css       -> Pear Desktop (options.themes en ~/.config/YouTube Music/config.json)
 #
 # Para añadir un tema: copia una carpeta de themes/ y edita sus colores.
 set -euo pipefail
@@ -55,7 +56,7 @@ apply() {
 
     # Escritura atómica: los vigilantes (Quickshell) nunca ven un archivo a medias.
     local f
-    for f in sway.conf hyprland.lua kitty.conf fzf.zsh starship.toml; do
+    for f in sway.conf hyprland.lua kitty.conf fzf.zsh starship.toml pear.css; do
         render "$name" "$TEMPLATES/$f" > "$OUT/$f.tmp" && mv "$OUT/$f.tmp" "$OUT/$f"
     done
     jq --arg name "$name" '{name: $name, label, colors}' "$THEMES/$name/theme.json" > "$OUT/theme.json.tmp"
