@@ -25,7 +25,10 @@ HoverPopup {
     readonly property var connectedDevs: adapter
         ? adapter.devices.values.filter(d => d.connected) : []
 
-    implicitWidth: 34
+    // Batería a la vista del primer dispositivo conectado que la informe.
+    readonly property var withBattery: connectedDevs.find(d => d.batteryAvailable) ?? null
+
+    implicitWidth: withBattery ? barRow.implicitWidth + 16 : 34
     implicitHeight: 36
     popupWidth: 300
 
@@ -152,11 +155,23 @@ HoverPopup {
         radius: 10
         color: root.hovered ? Theme.surface0 : "transparent"
     }
-    Text {
+    Row {
+        id: barRow
         anchors.centerIn: parent
-        text: !root.on ? "󰂲" : root.connectedDevs.length > 0 ? "󰂱" : "󰂯"
-        color: !root.on ? Theme.overlay0 : root.connectedDevs.length > 0 ? Theme.pink : Theme.mauve
-        font { family: Theme.font; pixelSize: Theme.iconSize }
+        spacing: 5
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: !root.on ? "󰂲" : root.connectedDevs.length > 0 ? "󰂱" : "󰂯"
+            color: !root.on ? Theme.overlay0 : root.connectedDevs.length > 0 ? Theme.pink : Theme.mauve
+            font { family: Theme.font; pixelSize: Theme.iconSize }
+        }
+        Text {
+            visible: root.withBattery !== null
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.withBattery ? Math.round(root.withBattery.battery * 100) + "%" : ""
+            color: root.withBattery && root.withBattery.battery <= 0.2 ? Theme.red : Theme.text
+            font { family: Theme.font; pixelSize: 11; weight: Font.Bold }
+        }
     }
 
     // Detener el escaneo al cerrar el panel (gasta batería).
@@ -200,6 +215,17 @@ HoverPopup {
                 font { family: Theme.font; pixelSize: 12 }
             }
 
+            // Conectados: nombre, tipo y batería.
+            Repeater {
+                model: ScriptModel { values: root.connectedDevs }
+                BluetoothCard {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    dev: modelData
+                    onDisconnectRequested: if (!root.pairBusy) modelData.disconnect()
+                }
+            }
+
             // Escanear
             Rectangle {
                 visible: root.on
@@ -232,12 +258,13 @@ HoverPopup {
                 spacing: 4
                 boundsBehavior: Flickable.StopAtBounds
 
-                // Solo con nombre; conectados primero, luego guardados, luego nuevos.
+                // Solo con nombre; primero los guardados y luego los nuevos.
+                // Los conectados ya salen arriba, en su tarjeta.
                 model: ScriptModel {
                     values: root.on
                         ? root.adapter.devices.values
-                            .filter(d => d.name !== "" && d.name !== d.address)
-                            .sort((x, y) => (y.connected - x.connected) || (y.paired - x.paired)
+                            .filter(d => !d.connected && d.name !== "" && d.name !== d.address)
+                            .sort((x, y) => (y.paired - x.paired)
                                 || x.name.localeCompare(y.name))
                         : []
                 }

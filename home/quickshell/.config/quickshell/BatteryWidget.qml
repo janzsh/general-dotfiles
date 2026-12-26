@@ -1,8 +1,9 @@
 // Indicador de batería horizontal para la barra. Con hover de 2 s (ver
 // HoverPopup) abre un panel con datos de batería/consumo y botones de
-// perfil de energía.
+// perfil de energía y de límite de carga (ver charge-limit.sh).
 
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Layouts
@@ -11,11 +12,13 @@ HoverPopup {
     id: root
 
     readonly property var dev: UPower.displayDevice
+    // displayDevice es un agregado y no informa la salud: sale de la batería real.
+    readonly property var cell: UPower.devices.values.find(d => d.isLaptopBattery) ?? null
     readonly property real pct: dev.percentage * 100   // Quickshell: 0..1
     // El kernel a veces reporta "Not charging" (UPower: PendingCharge) estando
-    // desenchufada. Por eso "conectada" se decide con el adaptador (onBattery),
+    // desenchufada. Por eso "conectada" se decide con el adaptador (Power.qml),
     // y solo cuenta como cargando si además el estado es Charging.
-    readonly property bool plugged: !UPower.onBattery
+    readonly property bool plugged: Power.plugged
     readonly property bool charging: plugged && dev.state === UPowerDeviceState.Charging
 
     // Franjas de color: [límite superior, normal, cargando (más intenso)].
@@ -37,7 +40,19 @@ HoverPopup {
     }
     readonly property color levelColor: charging ? band[2] : band[1]
 
+    // Límite de carga: "careful" (80 %), "full" (100 %) o "unsupported".
+    property string chargeMode: ""
+    function setChargeMode(mode) {
+        limit.command = [Quickshell.shellDir + "/charge-limit.sh", mode]
+        limit.running = true
+    }
+    // Se relee al abrir el panel por si se cambió desde fuera de la barra.
+    onOpenChanged: if (open && !limit.running) setChargeMode("get")
 
+    Process {
+        id: limit
+        stdout: StdioCollector { onStreamFinished: root.chargeMode = text.trim() }
+    }
 
     implicitWidth: row.implicitWidth + 24
     implicitHeight: 36
@@ -150,7 +165,7 @@ HoverPopup {
                     { k: root.charging ? "Para llenar" : "Tiempo restante",
                       v: root.fmtTime(root.charging ? root.dev.timeToFull : root.dev.timeToEmpty) },
                     { k: "Energía", v: root.dev.energy.toFixed(1) + " / " + root.dev.energyCapacity.toFixed(1) + " Wh" },
-                    { k: "Salud", v: root.dev.healthSupported ? Math.round(root.dev.healthPercentage) + "%" : "—" }
+                    { k: "Salud", v: root.cell && root.cell.healthSupported ? Math.round(root.cell.healthPercentage) + "%" : "—" }
                 ]
                 RowLayout {
                     Layout.fillWidth: true
@@ -218,6 +233,49 @@ HoverPopup {
                             hoverEnabled: true
                             enabled: !btn.disabled
                             onClicked: PowerProfiles.profile = modelData.p
+                        }
+                    }
+                }
+            }
+
+            Text {
+                visible: limitRow.visible
+                text: "Límite de carga"
+                color: Theme.subtext0
+                font { family: Theme.font; pixelSize: 11 }
+                Layout.topMargin: 4
+            }
+
+            RowLayout {
+                id: limitRow
+                visible: root.chargeMode === "careful" || root.chargeMode === "full"
+                Layout.fillWidth: true
+                spacing: 8
+                Repeater {
+                    model: [
+                        { name: "Careful · 80%", mode: "careful", c: Theme.ok },
+                        { name: "Full · 100%", mode: "full", c: Theme.peach }
+                    ]
+                    Rectangle {
+                        id: limitBtn
+                        readonly property bool active: root.chargeMode === modelData.mode
+                        Layout.fillWidth: true
+                        height: 36
+                        radius: 10
+                        color: active ? modelData.c
+                             : limitMa.containsMouse ? Theme.surface1 : Theme.surface0
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: modelData.name
+                            color: limitBtn.active ? Theme.crust : Theme.text
+                            font { family: Theme.font; pixelSize: 11; weight: Font.Bold }
+                        }
+                        MouseArea {
+                            id: limitMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.setChargeMode(modelData.mode)
                         }
                     }
                 }

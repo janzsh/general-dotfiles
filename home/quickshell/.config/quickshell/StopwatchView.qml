@@ -1,4 +1,4 @@
-// Página "Cronómetro" del carrusel. Solo dibuja; el estado vive en
+// Pestaña "Cronómetro" del panel del reloj. Solo dibuja; el estado vive en
 // Stopwatch.qml (`sw`). Botones: reiniciar, iniciar/pausar, vuelta. La lista de
 // vueltas marca la más rápida (verde) y la más lenta (roja).
 
@@ -20,13 +20,6 @@ Item {
         id: col
         anchors { left: parent.left; right: parent.right; top: parent.top }
         spacing: 14
-
-        Text {
-            Layout.alignment: Qt.AlignHCenter
-            text: "Cronómetro"
-            color: Theme.yellow
-            font { family: Theme.font; pixelSize: 14; weight: Font.Bold }
-        }
 
         Text {
             Layout.alignment: Qt.AlignHCenter

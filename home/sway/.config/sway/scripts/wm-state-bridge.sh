@@ -14,6 +14,14 @@ write_state() {
           | {key: (.num | tostring),
              value: ([(.nodes + .floating_nodes)[] | .. | objects | select(.pid? != null)] | length)}]
          | from_entries) as $count
+        # Apps de cada workspace, una entrada por app con sus ventanas.
+        | ([$tree | .. | objects | select(.type? == "workspace" and (.num? // -1) >= 1)
+            | {key: (.num | tostring),
+               value: ([(.nodes + .floating_nodes)[] | .. | objects | select(.pid? != null)
+                        | (.app_id // .window_properties.class // "?")]
+                   | reduce .[] as $a ([]; (map(.app) | index($a)) as $i
+                       | if $i == null then . + [{app: $a, count: 1}] else .[$i].count += 1 end))}]
+            | from_entries) as $apps
         # Ventanas del workspace enfocado, en orden del árbol (= orden de las
         # pestañas), para el selector de ventanas.
         | ([$tree | .. | objects | select(.type? == "workspace" and (.num? // -1) >= 1)
@@ -21,14 +29,6 @@ write_state() {
             | [(.nodes + .floating_nodes)[] | .. | objects | select(.pid? != null)
                | {app: (.app_id // .window_properties.class // "?"), id: .id,
                   title: (.name // ""), focused: .focused}]] | first // []) as $wins
-        # Apps abiertas en el mismo workspace, una entrada por app (para el
-        # dock). `id` es la ventana a enfocar: la enfocada, si la hay.
-        | ($wins | reduce .[] as $w ([];
-                (map(.app) | index($w.app)) as $i
-                | if $i == null then . + [{app: $w.app, id: $w.id, count: 1, focused: $w.focused}]
-                  else .[$i].count += 1
-                       | (if $w.focused then .[$i].id = $w.id | .[$i].focused = true else . end)
-                  end)) as $apps
         | {
             groups: [range(1; 11) as $n
                 | ($ws | map(select(.num == $n)) | first) as $w
@@ -37,8 +37,8 @@ write_state() {
                    focused: ($w.focused // false),
                    urgent: ($w.urgent // false),
                    open: ($c > 0),
-                   windows: $c}],
-            apps: $apps,
+                   windows: $c,
+                   apps: ($apps[$n | tostring] // [])}],
             windows: $wins,
             layout: "sway"
         }' > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"

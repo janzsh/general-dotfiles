@@ -1,6 +1,6 @@
 -- Capas de quickshell: blur solo donde hay píxeles opacos, como los
 -- layer_effects de sway.
-for _, ns in ipairs({ "qs-bar", "qs-dock", "qs-switcher", "quickshell-power", "quickshell-launcher" }) do
+for _, ns in ipairs({ "qs-bar", "qs-notifications", "qs-switcher", "quickshell-power", "quickshell-launcher" }) do
     hl.layer_rule({
         name = "blur-" .. ns,
         match = { namespace = "^" .. ns .. "$" },

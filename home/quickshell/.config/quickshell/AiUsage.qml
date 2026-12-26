@@ -1,6 +1,8 @@
 // Panel centrado de consumo de Claude Code y Antigravity.
-// ai-usage.py lee sus registros locales y actualiza los datos cada minuto y al abrir.
-// La gráfica muestra la semana actual o la anterior en tokens reales por día.
+// ai-usage.py lee sus registros locales al abrir y cada minuto con el panel a la
+// vista; cerrado no trabaja.
+// La gráfica y los repartos por proyecto y modelo muestran la semana actual o la
+// anterior, en tokens reales.
 // Se abre desde la barra o por IPC: qs ipc call ai toggle | open | close
 // Teclas: R actualiza los datos, ←/→ cambian de semana y Esc cierra el panel.
 import Quickshell
@@ -18,6 +20,47 @@ Scope {
     readonly property var ag: data.agy
     readonly property var todayClaude: cl ? cl.days[cl.days.length - 1] : null
     readonly property var todayAgy: ag ? ag.days[ag.days.length - 1] : null
+    readonly property var yesterdayClaude: cl ? cl.days[cl.days.length - 2] : null
+    // Media de los días anteriores con actividad (hoy está a medias: no cuenta).
+    readonly property var average: {
+        const past = cl ? cl.days.slice(0, -1).map(total).filter(v => v > 0) : []
+        return { days: past.length, v: past.length ? past.reduce((a, v) => a + v, 0) / past.length : 0 }
+    }
+    readonly property real agyWeek: weekValues(ag && ag.days, weekOffset).reduce((a, v) => a + v, 0)
+    // De quién son los repartos: all | claude | agy
+    property string shareOf: "all"
+    readonly property var shareTabs: [
+        { key: "all", label: "Todo", color: Theme.mauve },
+        { key: "claude", label: "Claude Code", color: Theme.peach },
+        { key: "agy", label: "Antigravity", color: Theme.sky }
+    ]
+    // Suma de `key` (projects | models) en la semana que se está viendo.
+    function weekShare(key, offset, provider) {
+        if (!provider) return ({})
+        const sum = {}
+        for (const d of weekDays(provider.days, offset))
+            for (const name in (d ? d[key] : {})) sum[name] = (sum[name] || 0) + d[key][name]
+        return sum
+    }
+    readonly property var projectShare: {
+        const a = shareOf === "agy" ? {} : weekShare("projects", weekOffset, cl)
+        const b = shareOf === "claude" ? {} : weekShare("projects", weekOffset, ag)
+        for (const n in b) a[n] = (a[n] || 0) + b[n]        // el mismo proyecto en los dos se suma
+        return Object.keys(a).map(n => ({ name: n, v: a[n] }))
+    }
+    readonly property var modelShare: {
+        const list = (o, color) => Object.keys(o).map(n => ({ name: modelName(n), v: o[n], color: color }))
+        return (shareOf === "agy" ? [] : list(weekShare("models", weekOffset, cl), Theme.peach))
+            .concat(shareOf === "claude" ? [] : list(weekShare("models", weekOffset, ag), Theme.sky))
+    }
+    // claude-opus-5-6 -> Opus 5.6 · gemini-4-neon-high -> Gemini 4 Neon (high)
+    function modelName(id) {
+        const cap = t => t.charAt(0).toUpperCase() + t.slice(1)
+        const m = id.match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-|$)/)
+        if (m) return cap(m[1]) + " " + m[2] + (m[3] ? "." + m[3] : "")
+        const g = id.match(/^(gemini-.+?)(?:-(low|medium|high))?$/)
+        return g ? g[1].split("-").map(cap).join(" ") + (g[2] ? " (" + g[2] + ")" : "") : id
+    }
     function total(o) { return o ? o.in + o.out + o.cr + o.cw : 0 }
     function fmt(n) {
         return n >= 1e9 ? (n / 1e9).toFixed(2) + "B"
@@ -27,17 +70,18 @@ Scope {
     // El colector incluye hoy y los 13 días anteriores: alcanza para la semana
     // anterior completa. Los días futuros quedan en cero para mantener el eje
     // de lunes a domingo.
-    function weekValues(days, offset) {
-        const result = [0, 0, 0, 0, 0, 0, 0]
+    function weekDays(days, offset) {
+        const result = [null, null, null, null, null, null, null]
         if (!days || !days.length) return result
         const today = new Date(days[days.length - 1].day + "T12:00:00")
         const start = days.length - 1 - (today.getDay() + 6) % 7 - 7 * offset
         for (let i = 0; i < 7; i++) {
             const entry = start + i >= 0 && start + i < days.length ? days[start + i] : null
-            if (entry) result[i] = total(entry)
+            if (entry) result[i] = entry
         }
         return result
     }
+    function weekValues(days, offset) { return weekDays(days, offset).map(total) }
     function weekRange(offset) {
         if (!data.updated) return ""
         const monday = new Date(data.updated)
@@ -70,7 +114,7 @@ Scope {
         }
     }
     function refresh() { if (!collector.running) collector.running = true }
-    Timer { interval: 60000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refresh() }
+    Timer { interval: 60000; running: root.shown; repeat: true; onTriggered: root.refresh() }
     onShownChanged: if (shown) { weekOffset = 0; refresh() }
 
     component Label: Text {
@@ -133,7 +177,7 @@ Scope {
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(parent.width - 48, 1100)
-            height: Math.min(parent.height - 48, 790)
+            height: Math.min(parent.height - 48, 830)
             radius: 20; color: Theme.base; border.width: 1; border.color: Theme.surface0
             MouseArea { anchors.fill: parent }
             ColumnLayout {
@@ -160,12 +204,27 @@ Scope {
                         width: scroll.width; spacing: 10
                         ProviderRow {
                             name: "Claude Code"; description: "Tokens · incluye caché"; accent: Theme.peach
-                            Stat { title: "Hoy"; value: root.todayClaude ? root.fmt(root.total(root.todayClaude)) : "—"; detail: root.todayClaude ? root.todayClaude.msgs + " respuestas" : ""; accent: Theme.peach }
-                            Stat { title: "Últimas 5 h"; value: root.cl ? root.fmt(root.total(root.cl.window5h)) : "—"; detail: "tokens procesados"; accent: Theme.peach }
-                            Stat { title: "Salida hoy"; value: root.todayClaude ? root.fmt(root.todayClaude.out) : "—"; detail: "tokens generados"; accent: Theme.peach }
-                            Stat { title: "Caché leída"; value: root.todayClaude ? root.fmt(root.todayClaude.cr) : "—"; detail: "tokens hoy"; accent: Theme.peach }
+                            Stat { title: "Hoy"; value: root.todayClaude ? root.fmt(root.total(root.todayClaude)) : "—"; detail: root.yesterdayClaude ? "ayer " + root.fmt(root.total(root.yesterdayClaude)) : ""; accent: Theme.peach }
+                            Stat { title: "Promedio diario"; value: root.cl ? root.fmt(root.average.v) : "—"; detail: root.average.days + (root.average.days === 1 ? " día" : " días") + " con actividad"; accent: Theme.peach }
+                            Stat { title: "Últimas 5 h"; value: root.cl ? root.fmt(root.total(root.cl.window5h)) : "—"; detail: root.cl ? root.cl.window5h.msgs + " respuestas" : ""; accent: Theme.peach }
+                            Stat { title: "Salida hoy"; value: root.todayClaude ? root.fmt(root.todayClaude.out) : "—"; detail: root.todayClaude ? root.todayClaude.msgs + " respuestas" : ""; accent: Theme.peach }
+                        }
+                        // Sin uso hoy, Antigravity se queda en una línea.
+                        Rectangle {
+                            visible: !agyRow.visible
+                            Layout.fillWidth: true
+                            implicitHeight: 40
+                            radius: 12; color: Theme.mantle; border.width: 1; border.color: Theme.surface0
+                            Rectangle { anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter } width: 4; height: 16; radius: 2; color: Theme.sky }
+                            Text { anchors { left: parent.left; leftMargin: 36; verticalCenter: parent.verticalCenter } text: "Antigravity"; color: Theme.sky; font { family: Theme.font; pixelSize: 13; weight: Font.Bold } }
+                            Label {
+                                anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                                text: !root.ag ? "Cargando datos…" : "sin uso hoy · " + root.fmt(root.agyWeek) + (root.weekOffset === 0 ? " esta semana" : " la semana anterior") + (root.ag.loggedIn ? " · sesión activa" : " · sin login")
+                            }
                         }
                         ProviderRow {
+                            id: agyRow
+                            visible: root.total(root.todayAgy) > 0
                             name: "Antigravity"; description: root.ag ? "Tokens · incluye caché · " + (root.ag.loggedIn ? "sesión activa" : "sin login") : "Tokens · incluye caché"; accent: Theme.sky
                             Stat { title: "Hoy"; value: root.todayAgy ? root.fmt(root.total(root.todayAgy)) : "—"; detail: root.todayAgy ? root.todayAgy.msgs + " respuestas" : ""; accent: Theme.sky }
                             Stat { title: "Últimas 5 h"; value: root.ag ? root.fmt(root.total(root.ag.window5h)) : "—"; detail: "tokens procesados"; accent: Theme.sky }
@@ -270,6 +329,61 @@ Scope {
                                         Text { id: tip; anchors.centerIn: parent; text: chart.hoverText; color: Theme.text; font { family: Theme.font; pixelSize: 11 } }
                                     }
                                 }
+                            }
+                        }
+                        // Repartos de la semana, con selector de quién.
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            spacing: 6
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Reparto de la semana"
+                                color: Theme.text
+                                font { family: Theme.font; pixelSize: 14; weight: Font.Bold }
+                            }
+                            Repeater {
+                                model: root.shareTabs
+                                Rectangle {
+                                    id: chip
+                                    required property var modelData
+                                    readonly property bool current: root.shareOf === modelData.key
+                                    implicitWidth: chipText.implicitWidth + 22
+                                    implicitHeight: 28
+                                    radius: 9
+                                    color: current ? modelData.color : chipMa.containsMouse ? Theme.surface1 : Theme.surface0
+                                    Text {
+                                        id: chipText
+                                        anchors.centerIn: parent
+                                        text: chip.modelData.label
+                                        color: chip.current ? Theme.crust : Theme.text
+                                        font { family: Theme.font; pixelSize: 11; weight: Font.Bold }
+                                    }
+                                    MouseArea {
+                                        id: chipMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.shareOf = chip.modelData.key
+                                    }
+                                }
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            AiShare {
+                                Layout.fillWidth: true; Layout.preferredWidth: 1
+                                title: "Por proyecto"
+                                items: root.projectShare
+                                accent: root.shareTabs.find(t => t.key === root.shareOf).color
+                                fmt: root.fmt
+                            }
+                            AiShare {
+                                Layout.fillWidth: true; Layout.preferredWidth: 1
+                                title: "Por modelo"
+                                items: root.modelShare
+                                fmt: root.fmt
                             }
                         }
                     }

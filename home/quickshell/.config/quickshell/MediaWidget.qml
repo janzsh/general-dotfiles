@@ -1,7 +1,8 @@
 // Reproductor multimedia para el centro de la barra (MPRIS: Spotify, navegador,
 // etc.). En la barra solo hay botones (anterior / play-pausa / siguiente) y un
 // espectro falso (no analiza audio): su altura máxima sigue el volumen del sink
-// por defecto y solo se mueve mientras algo suena. Un clic en el widget abre un
+// por defecto y solo se mueve mientras algo suena y hay cargador (animarlo
+// redibuja la barra sin parar). Un clic en el widget abre un
 // panel con un CD que gira mientras suena (con la carátula), título, artista,
 // álbum y barra de progreso.
 
@@ -112,7 +113,7 @@ Item {
         }
 
         // Ecualizador artificial: un Timer lento reparte alturas aleatorias y
-        // Behavior las suaviza; parado en pausa, sin coste.
+        // Behavior las suaviza; parado en pausa y en batería, sin coste.
         Row {
             id: eq
             anchors.verticalCenter: parent.verticalCenter
@@ -123,7 +124,9 @@ Item {
                 model: 9
                 Rectangle {
                     id: bar
-                    property real level: 0.2
+                    required property int index
+                    // Silueta inicial, la que se ve si nunca llega a animarse.
+                    property real level: [0.4, 0.7, 0.5, 0.9, 0.6, 0.8, 0.45, 0.65, 0.35][index]
                     anchors.bottom: parent.bottom
                     width: 3
                     radius: 1.5
@@ -136,7 +139,7 @@ Item {
             Timer {
                 interval: 160
                 repeat: true
-                running: root.playing && root.volume > 0
+                running: root.playing && root.volume > 0 && Power.plugged
                 triggeredOnStart: true
                 onTriggered: {
                     for (let i = 0; i < bars.count; i++)

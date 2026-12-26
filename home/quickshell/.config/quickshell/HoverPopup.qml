@@ -23,6 +23,8 @@ Item {
     // true: el panel nace en el borde izquierdo del botón y crece a la derecha
     // (para botones pegados al lado izquierdo de la barra).
     property bool alignLeft: false
+    // true: el panel queda centrado bajo el botón (para el centro de la barra).
+    property bool alignCenter: false
 
     function close() { win.visible = false }
     function show() { win.visible = true }
@@ -50,8 +52,8 @@ Item {
         id: win
         visible: false
         anchor.item: root
-        anchor.edges: root.alignLeft ? Edges.Bottom | Edges.Left : Edges.Bottom | Edges.Right
-        anchor.gravity: root.alignLeft ? Edges.Bottom | Edges.Right : Edges.Bottom | Edges.Left
+        anchor.edges: root.alignCenter ? Edges.Bottom : root.alignLeft ? Edges.Bottom | Edges.Left : Edges.Bottom | Edges.Right
+        anchor.gravity: root.alignCenter ? Edges.Bottom : root.alignLeft ? Edges.Bottom | Edges.Right : Edges.Bottom | Edges.Left
         implicitWidth: root.popupWidth
         implicitHeight: root.popupMaxHeight
         color: "transparent"

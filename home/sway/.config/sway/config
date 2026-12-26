@@ -128,7 +128,7 @@ blur_radius 6
 blur_passes 3
 # Barra y lanzador: blur solo donde hay píxeles opacos (islas, tarjeta).
 layer_effects "qs-bar" "blur enable; blur_ignore_transparent enable; corner_radius 12"
-layer_effects "qs-dock" "blur enable; blur_ignore_transparent enable; corner_radius 18"
+layer_effects "qs-notifications" "blur enable; blur_ignore_transparent enable; corner_radius 14"
 layer_effects "qs-switcher" "blur enable; blur_ignore_transparent enable; corner_radius 16"
 layer_effects "quickshell-power" "blur enable; blur_ignore_transparent enable; corner_radius 16"
 layer_effects "quickshell-launcher" "blur enable; blur_ignore_transparent enable; corner_radius 16"

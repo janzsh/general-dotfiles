@@ -1,4 +1,4 @@
-// Página "Temporizador" del carrusel. Solo dibuja; el estado vive en
+// Pestaña "Temporizador" del panel del reloj. Solo dibuja; el estado vive en
 // Countdown.qml (`cd`). Parado: ▲▼ por cifra y atajos; corriendo: tiempo grande
 // y barra de progreso. `pomo` solo aporta la lista de sonidos y la vista previa.
 
@@ -18,13 +18,6 @@ Item {
         id: col
         anchors { left: parent.left; right: parent.right; top: parent.top }
         spacing: 14
-
-        Text {
-            Layout.alignment: Qt.AlignHCenter
-            text: "Temporizador"
-            color: Theme.ok
-            font { family: Theme.font; pixelSize: 14; weight: Font.Bold }
-        }
 
         // Parado: horas / minutos / segundos editables.
         Row {

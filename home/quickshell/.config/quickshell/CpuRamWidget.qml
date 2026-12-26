@@ -1,6 +1,7 @@
 // CPU y RAM para la barra. Lee /proc/stat y /proc/meminfo cada 2 s. Con hover
-// (ver HoverPopup) abre un panel con detalle: carga, núcleos, memoria, swap
-// y los procesos que más consumen.
+// (ver HoverPopup) abre un panel con tres columnas (CPU, RAM y GPU) y los
+// programas que más usan cada una; eso lo mide proc-usage.py, que solo corre
+// con el panel abierto.
 
 import Quickshell
 import Quickshell.Io
@@ -19,13 +20,16 @@ HoverPopup {
     property real swapTotal: 0
     property real swapFree: 0
     property string load: "—"
-    property var procs: []
+    // Última medida de proc-usage.py (ver ahí las unidades).
+    property var usage: ({})
+    readonly property var gpu: usage.gpuInfo || null
 
     readonly property real memUsed: memTotal - memAvail
     readonly property real ram: memTotal > 0 ? memUsed / memTotal * 100 : 0
 
     function level(p) { return p >= 85 ? Theme.red : p >= 60 ? Theme.yellow : Theme.mauve }
     function gib(kib) { return (kib / 1048576).toFixed(1) + " GiB" }
+    function mib(m) { return m >= 1024 ? (m / 1024).toFixed(1) + " GiB" : Math.round(m) + " MiB" }
 
     function parseStat(t) {
         const next = {}, pcts = []
@@ -60,21 +64,16 @@ HoverPopup {
         swapFree = m["SwapFree:"] || 0
     }
 
-    FileView { id: statFile; path: "/proc/stat" }
-    FileView { id: memFile; path: "/proc/meminfo" }
-    FileView { id: loadFile; path: "/proc/loadavg" }
+    // reload() es asíncrono: se procesa en onLoaded para no leer lo anterior.
+    FileView { id: statFile; path: "/proc/stat"; onLoaded: root.parseStat(text()) }
+    FileView { id: memFile; path: "/proc/meminfo"; onLoaded: root.parseMem(text()) }
+    FileView { id: loadFile; path: "/proc/loadavg"; onLoaded: root.load = text().split(" ").slice(0, 3).join("  ") }
 
     Process {
-        id: psProc
-        command: ["sh", "-c", "ps -eo comm=,pcpu=,rss= --sort=-pcpu | head -5"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.procs = text.trim().split("\n").filter(l => l).map(l => {
-                    const f = l.trim().split(/\s+/)
-                    const n = f.length
-                    return { name: f.slice(0, n - 2).join(" "), cpu: Number(f[n - 2]), rss: Number(f[n - 1]) }
-                })
-            }
+        running: root.open
+        command: ["python3", Quickshell.shellDir + "/proc-usage.py"]
+        stdout: SplitParser {
+            onRead: line => { try { root.usage = JSON.parse(line) } catch (e) {} }
         }
     }
 
@@ -85,16 +84,12 @@ HoverPopup {
         triggeredOnStart: true
         onTriggered: {
             statFile.reload(); memFile.reload(); loadFile.reload()
-            root.parseStat(statFile.text())
-            root.parseMem(memFile.text())
-            root.load = loadFile.text().split(" ").slice(0, 3).join("  ")
-            if (root.open && !psProc.running) psProc.running = true
         }
     }
 
     implicitWidth: row.implicitWidth + 24
     implicitHeight: 36
-    popupWidth: 320
+    popupWidth: 790
 
     Rectangle {
         anchors.fill: parent
@@ -172,109 +167,100 @@ HoverPopup {
     }
 
     popup: Component {
-        ColumnLayout {
-            spacing: 8
-            implicitHeight: childrenRect.height
+        RowLayout {
+            spacing: 26
 
-            // CPU
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
-                Text {
-                    text: "CPU  " + Math.round(root.cpu) + "%"
-                    color: root.level(root.cpu)
-                    font { family: Theme.font; pixelSize: 20; weight: Font.Bold }
-                }
-                Item { Layout.fillWidth: true }
-                Text {
-                    text: root.cores.length + " núcleos"
-                    color: Theme.subtext0
-                    font { family: Theme.font; pixelSize: 12 }
-                }
-            }
-            Meter { value: root.cpu }
-            KV { k: "Carga (1/5/15 min)"; v: root.load }
-
-            // Barras por núcleo
-            Row {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 34
-                spacing: 3
-                Repeater {
-                    model: root.cores
-                    Item {
-                        required property real modelData
-                        width: Math.max(4, (parent.width - 3 * (root.cores.length - 1)) / Math.max(1, root.cores.length))
-                        height: 34
-                        Rectangle { anchors.fill: parent; radius: 2; color: Theme.surface0 }
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            width: parent.width
-                            height: Math.max(2, parent.height * Math.min(1, modelData / 100))
-                            radius: 2
-                            color: root.level(modelData)
+                Layout.preferredWidth: 1    // las tres del mismo ancho
+                Layout.alignment: Qt.AlignTop
+                spacing: 8
+                UsageHeader { title: "CPU"; value: root.cpu; accent: root.level(value); note: root.cores.length + " hilos" }
+                Meter { value: root.cpu }
+                // Barras por hilo
+                Row {
+                    id: coreRow
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+                    spacing: 3
+                    Repeater {
+                        model: root.cores
+                        Item {
+                            required property real modelData
+                            width: Math.max(4, (coreRow.width - 3 * (root.cores.length - 1)) / Math.max(1, root.cores.length))
+                            height: 34
+                            Rectangle { anchors.fill: parent; radius: 2; color: Theme.surface0 }
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: parent.width
+                                height: Math.max(2, parent.height * Math.min(1, modelData / 100))
+                                radius: 2
+                                color: root.level(modelData)
+                            }
                         }
                     }
                 }
+                KV { k: "Carga (máx. " + root.cores.length + ")"; v: root.load }
+                UsageList {
+                    title: "Qué usa la CPU ahora"
+                    items: root.usage.cpu
+                    fmt: v => v.toFixed(1) + "%"
+                }
             }
 
-            Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; height: 1; color: Theme.surface1 }
-
-            // RAM
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
-                Text {
-                    text: "RAM  " + Math.round(root.ram) + "%"
-                    color: root.level(root.ram)
-                    font { family: Theme.font; pixelSize: 20; weight: Font.Bold }
+                Layout.preferredWidth: 1    // las tres del mismo ancho
+                Layout.alignment: Qt.AlignTop
+                spacing: 8
+                UsageHeader { title: "RAM"; value: root.ram; accent: root.level(value); note: root.gib(root.memUsed) + " / " + root.gib(root.memTotal) }
+                Meter { value: root.ram }
+                KV { k: "Disponible"; v: root.gib(root.memAvail) }
+                KV { k: "Caché"; v: root.gib(root.memCached) }
+                KV {
+                    k: "Swap"
+                    v: root.swapTotal > 0 ? root.gib(root.swapTotal - root.swapFree) + " / " + root.gib(root.swapTotal) : "sin swap"
                 }
-                Item { Layout.fillWidth: true }
-                Text {
-                    text: root.gib(root.memUsed) + " / " + root.gib(root.memTotal)
-                    color: Theme.subtext0
-                    font { family: Theme.font; pixelSize: 12 }
+                UsageList {
+                    title: "Qué ocupa la RAM"
+                    items: root.usage.ram
+                    fmt: root.mib
                 }
-            }
-            Meter { value: root.ram }
-            KV { k: "Disponible"; v: root.gib(root.memAvail) }
-            KV { k: "Caché"; v: root.gib(root.memCached) }
-            KV {
-                k: "Swap"
-                v: root.swapTotal > 0
-                   ? root.gib(root.swapTotal - root.swapFree) + " / " + root.gib(root.swapTotal)
-                   : "sin swap"
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; height: 1; color: Theme.surface1 }
-
-            Text {
-                text: "Procesos principales"
-                color: Theme.subtext0
-                font { family: Theme.font; pixelSize: 11 }
-            }
-            Repeater {
-                model: root.procs
-                RowLayout {
-                    required property var modelData
+                // Lo que no es de ningún programa de la lista.
+                ColumnLayout {
+                    visible: root.usage.ram !== undefined
                     Layout.fillWidth: true
-                    Text {
-                        text: modelData.name
-                        color: Theme.text
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                        font { family: Theme.font; pixelSize: 12 }
+                    spacing: 6
+                    KV {
+                        k: "Otros programas"
+                        v: root.mib(Math.max(0, (root.usage.ramAll || 0) - (root.usage.ram || []).reduce((a, p) => a + p.v, 0)))
                     }
-                    Text {
-                        text: modelData.cpu.toFixed(1) + "%"
-                        color: root.level(modelData.cpu)
-                        font { family: Theme.font; pixelSize: 12 }
-                    }
-                    Text {
-                        text: (modelData.rss / 1024).toFixed(0) + " MiB"
-                        color: Theme.overlay1
-                        Layout.preferredWidth: 70
-                        horizontalAlignment: Text.AlignRight
-                        font { family: Theme.font; pixelSize: 12 }
-                    }
+                    KV { k: "Archivos en /tmp"; v: root.mib(root.usage.tmp || 0) }
+                    KV { k: "Gráficos"; v: root.mib(root.usage.sys ? root.usage.sys.gpu : 0) }
+                    KV { k: "Kernel y drivers"; v: root.mib(root.usage.sys ? root.usage.sys.kernel : 0) }
+                    KV { k: "Margen libre de Linux"; v: root.mib(root.usage.sys ? root.usage.sys.margin : 0) }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1    // las tres del mismo ancho
+                Layout.alignment: Qt.AlignTop
+                spacing: 8
+                UsageHeader {
+                    title: "GPU"
+                    accent: root.level(value)
+                    value: root.gpu ? root.gpu.busy : 0
+                    note: root.gpu && root.gpu.temp ? Math.round(root.gpu.temp / 1000) + " °C" : ""
+                }
+                Meter { value: root.gpu ? root.gpu.busy : 0 }
+                KV { k: "Memoria propia"; v: root.gpu ? Math.round(root.gpu.vram / 1048576) + " / " + Math.round(root.gpu.vramTotal / 1048576) + " MiB" : "—" }
+                KV { k: "RAM prestada"; v: root.gpu ? root.mib(root.gpu.gtt / 1048576) : "—" }
+                KV { k: "Frecuencia"; v: root.gpu && root.gpu.freq ? Math.round(root.gpu.freq / 1e6) + " MHz" : "—" }
+                UsageList {
+                    title: "Qué usa la GPU ahora"
+                    items: root.usage.gpu
+                    fmt: v => v.toFixed(1) + "%"
                 }
             }
         }

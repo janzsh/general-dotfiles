@@ -1,4 +1,4 @@
-// Página "Alarma" del carrusel: lista de alarmas con interruptor; clic en una
+// Pestaña "Alarmas" del panel del reloj: lista de alarmas con interruptor; clic en una
 // la edita, "+" crea otra. Estado y editor en Alarms.qml (`al`). `pomo` solo
 // aporta la lista de sonidos y la vista previa.
 

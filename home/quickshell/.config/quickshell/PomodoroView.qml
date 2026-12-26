@@ -1,4 +1,4 @@
-// Página "Pomodoro" del carrusel del calendario. Solo dibuja: el estado y el
+// Pestaña "Pomodoro" del panel del reloj. Solo dibuja: el estado y el
 // temporizador viven en Pomodoro.qml (`pomo`).
 
 import QtQuick

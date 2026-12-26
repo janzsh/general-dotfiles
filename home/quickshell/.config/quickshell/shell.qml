@@ -2,7 +2,7 @@
 // contra la versión instalada antes de ampliar esto.
 //
 // Lee ~/.cache/wm-state.json, escrito en vivo por
-// config/sway/scripts/wm-state-bridge.sh (swaymsg subscribe + jq).
+// wm-state-bridge.sh (uno para hyprland y otro para sway).
 
 import Quickshell
 import Quickshell.Io
@@ -11,7 +11,7 @@ import QtQuick
 
 ShellRoot {
     Launcher { id: launcher }
-    PowerMenu { id: powerMenu }
+    PowerMenu { id: powerMenu; windows: (stateFile.state.groups || []).reduce((n, g) => n + g.windows, 0) }
     Lock { id: lockScreen }
     Clipboard { id: clipboard }
     OSD { id: osd }
@@ -21,7 +21,7 @@ ShellRoot {
     Countdown { id: countdown; ringer: ringer }
     Stopwatch { id: stopwatch }
     AiUsage { id: aiUsage }
-    Dock { apps: stateFile.state.apps || [] }
+    Notifications { id: notifications }
     Switcher { windows: stateFile.state.windows || [] }
 
     FileView {
@@ -33,20 +33,27 @@ ShellRoot {
 
         property var state: ({ groups: [], layout: "" })
 
-        // Workspaces a mostrar: "activos" = enfocado, con ventanas o urgente.
-        // Con más de 4 activos solo esos; si no, los 4 primeros más los activos.
-        readonly property var visibleGroups: {
-            const g = state.groups || []
-            const act = g.map(w => w.focused || w.open || w.urgent)
-            const n = act.filter(a => a).length
-            return g.filter((w, i) => act[i] || (n <= 4 && i < 4))
+        // Se muestran solo los workspaces "activos": enfocado, con ventanas o
+        // urgente.
+        function isShown(g) { return !!g && (g.focused || g.open || g.urgent) }
+
+        // El "0" es el workspace 10.
+        function goTo(g) {
+            Quickshell.execDetached([Quickshell.shellDir + "/wmctl.sh", "workspace",
+                g.name === "0" ? "10" : g.name])
+        }
+        // Siguiente (+1) o anterior (-1) de los que se ven, dando la vuelta.
+        function step(dir) {
+            const g = (state.groups || []).filter(isShown)
+            const i = g.findIndex(w => w.focused)
+            if (g.length > 1 && i >= 0) goTo(g[(i + dir + g.length) % g.length])
         }
 
         function parseState() {
             try {
                 state = JSON.parse(text())
             } catch (e) {
-                state = { groups: [], layout: "" }
+                // Lectura a medias: se conserva el estado anterior.
             }
         }
     }
@@ -67,8 +74,9 @@ ShellRoot {
             border.color: Qt.alpha(Theme.surface1, 0.55)
         }
 
-        // Izquierda: menú de Arch, workspaces (enfocado y activos) y reproductor
+        // Izquierda: menú de Arch, workspaces, reproductor y ventana activa
         Row {
+            id: leftRow
             anchors.left: parent.left
             anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
@@ -83,37 +91,36 @@ ShellRoot {
             }
 
             Island {
-                width: wsRow.width + 24
+                width: wsRow.width + 12
+
+                // Rueda: abajo = siguiente, arriba = anterior. Se acumula hasta
+                // un paso de rueda (120) para que el touchpad no salte de más.
+                WheelHandler {
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    property real acc: 0
+                    onWheel: event => {
+                        acc += event.angleDelta.y
+                        if (Math.abs(acc) < 120) return
+                        stateFile.step(acc < 0 ? 1 : -1)
+                        acc = 0
+                    }
+                }
 
                 Row {
                     id: wsRow
                     anchors.centerIn: parent
                     spacing: 6
 
+                    // Diez botones fijos que se muestran u ocultan: con la lista
+                    // como modelo se recreaban todos en cada cambio (sin
+                    // animación y perdiendo clics).
                     Repeater {
-                        model: stateFile.visibleGroups
-                        Rectangle {
-                            width: modelData.focused ? 34 : 22
-                            height: 22
-                            radius: 7
-                            color: modelData.focused ? Theme.mauve
-                                 : modelData.urgent ? Theme.red
-                                 : modelData.open ? Theme.mauvePastel : Theme.surface0
-                            Behavior on width { NumberAnimation { duration: 120 } }
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData.name
-                                color: modelData.focused || modelData.urgent ? Theme.crust
-                                     : modelData.open ? Theme.crust : Theme.overlay0
-                                font { family: Theme.font; pixelSize: 11; weight: Font.Bold }
-                            }
-                            // Clic: ir a ese workspace (el "0" es el 10).
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Quickshell.execDetached([Quickshell.shellDir + "/wmctl.sh", "workspace",
-                                    modelData.name === "0" ? "10" : modelData.name])
-                            }
+                        model: 10
+                        WorkspaceButton {
+                            required property int index
+                            group: (stateFile.state.groups || [])[index] ?? null
+                            visible: stateFile.isShown(group)
+                            onActivated: stateFile.goTo(group)
                         }
                     }
                 }
@@ -124,9 +131,39 @@ ShellRoot {
                 width: media.implicitWidth
                 MediaWidget { id: media; anchors.fill: parent }
             }
+            // Va al final: al cambiar de largo no mueve nada. Se recorta a 260 px
+            // o a lo que quede libre antes del reloj, y si no cabe se oculta.
+            Island {
+                id: titleIsland
+                readonly property real room: centerRow.x - leftRow.x - x - 16
+                visible: title.win !== null && title.title !== "" && room >= 90
+                width: title.implicitWidth
+                WindowTitle {
+                    id: title
+                    anchors.fill: parent
+                    win: (stateFile.state.windows || []).find(w => w.focused) ?? null
+                    maxWidth: Math.min(260, titleIsland.room)
+                }
+            }
         }
 
-        // Derecha: CPU/RAM, calendario, audio + wifi + bluetooth, IA (tokens), batería y energía, cada uno en su isla
+        // Centro: fecha (calendario) y hora (pomodoro, alarmas, temporizador...)
+        Row {
+            id: centerRow
+            anchors.centerIn: parent
+            spacing: 8
+            Island {
+                width: calendar.implicitWidth
+                CalendarWidget { id: calendar; anchors.fill: parent; alignCenter: true }
+            }
+            Island {
+                width: clockWidget.implicitWidth
+                ClockWidget { id: clockWidget; anchors.fill: parent; alignCenter: true; pomo: pomodoro; alarms: alarms; countdown: countdown; stopwatch: stopwatch }
+            }
+        }
+
+        // Derecha: bandeja, CPU/RAM, audio + wifi + bluetooth, IA (tokens),
+        // batería, notificaciones y energía, cada uno en su isla
         Row {
             anchors.right: parent.right
             anchors.rightMargin: 8
@@ -134,12 +171,13 @@ ShellRoot {
             spacing: 8
 
             Island {
-                width: sysStats.implicitWidth
-                CpuRamWidget { id: sysStats; anchors.fill: parent }
+                visible: tray.count > 0
+                width: tray.implicitWidth
+                TrayWidget { id: tray; anchors.fill: parent }
             }
             Island {
-                width: calendar.implicitWidth
-                CalendarWidget { id: calendar; anchors.fill: parent; pomo: pomodoro; alarms: alarms; countdown: countdown; stopwatch: stopwatch }
+                width: sysStats.implicitWidth
+                CpuRamWidget { id: sysStats; anchors.fill: parent }
             }
             Island {
                 width: vol.implicitWidth + wifi.implicitWidth + bt.implicitWidth + 8
@@ -158,6 +196,10 @@ ShellRoot {
             Island {
                 width: battery.implicitWidth
                 BatteryWidget { id: battery; anchors.fill: parent }
+            }
+            Island {
+                width: bell.implicitWidth
+                NotificationsWidget { id: bell; anchors.fill: parent; notifs: notifications }
             }
             Island {
                 width: 38

@@ -65,7 +65,7 @@ function M.toggle()
     })
 end
 
--- Para quickshell (dock y selector de ventanas), vía `hyprctl eval`
+-- Para quickshell (selector de ventanas), vía `hyprctl eval`
 -- (ver quickshell/wmctl.sh): _G no se usa para nada más.
 _G.dots_focus_address = function(address)
     local w = hl.get_window("address:" .. address)
