@@ -43,14 +43,13 @@ packages() {
     local graal; graal=$(archlinux-java status | awk '/graalvm/ {print $1; exit}')
     [[ -n $graal ]] && sudo archlinux-java set "$graal"
 
-    # Nix: daemon + grupo nix-users (para usarlo sin sudo) + nix-direnv.
+    # Nix: daemon + nix-direnv. El paquete de Arch ya no crea el grupo nix-users:
+    # cualquier usuario puede hablar con el daemon.
     sudo systemctl enable --now nix-daemon.socket
-    sudo usermod -aG nix-users "$USER"
-    # sg: el grupo nuevo aún no aplica a esta sesión.
-    if ! sg nix-users -c 'nix profile list' 2>/dev/null | grep -q nix-direnv; then
+    local nix=(nix --extra-experimental-features "nix-command flakes")
+    if ! "${nix[@]}" profile list 2>/dev/null | grep -q nix-direnv; then
         log "nix-direnv (nix profile)"
-        sg nix-users -c 'nix --extra-experimental-features "nix-command flakes" profile add nixpkgs#nix-direnv' \
-            || sg nix-users -c 'nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#nix-direnv'
+        "${nix[@]}" profile add nixpkgs#nix-direnv
     fi
 }
 
