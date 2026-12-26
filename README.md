@@ -42,8 +42,8 @@ repetir.
   si falta). Rust va con rustup y el JDK por defecto es GraalVM (archlinux-java).
 - **Nix.** El paquete `nix` de Arch como gestor extra: `nix shell nixpkgs#x`,
   flakes y nix-direnv (`use flake` en un `.envrc`).
-- **Node.** El del sistema es el LTS (lo usan Mason y los LSP); fnm cambia de
-  versión solo al entrar a un proyecto con `.nvmrc` o `.node-version`.
+- **Node.** El del sistema es el LTS (lo usan Mason y los LSP); fnm solo
+  cambia de versión a pedido, con `fnm use` (no al hacer `cd`).
 - **Neovim.** Los LSP, formateadores, depuradores y jars de Java los instala
   mason al abrir Neovim (`lua/plugins/lsp/mason.lua`); los runtimes vienen del
   sistema.

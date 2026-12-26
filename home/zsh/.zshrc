@@ -31,6 +31,7 @@ alias gd='git diff'
 alias gl='git log --oneline --graph --decorate -20'
 alias kssh='kitten ssh'
 alias update='paru -Syu'
+alias oniricat='cd ~/Documents/janzsh/oniricat'
 
 # Herramientas. Los colores de starship y fzf los genera `theme`
 # (~/.config/theme) en ~/.cache/theme: starship relee su config en cada
@@ -42,10 +43,10 @@ precmd_functions+=(_theme_reload)
 source <(fzf --zsh)
 eval "$(zoxide init zsh --cmd cd)"   # `cd` inteligente (cd foo salta por frecuencia)
 eval "$(direnv hook zsh)"
-# Versiones de Node por proyecto: cambia sola al entrar a una carpeta con
-# .nvmrc o .node-version. Fuera de ellas queda el node del sistema
+# Versiones de Node solo a pedido: `fnm use` (lee .nvmrc/.node-version) o
+# `fnm use 20`; `fnm use system` vuelve al node del sistema
 # (nodejs-lts-krypton), que es el que usan Mason y los LSP.
-eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell zsh)"
+eval "$(fnm env --version-file-strategy=recursive --shell zsh)"
 eval "$(starship init zsh)"
 
 # Plugins (pacman). syntax-highlighting debe ir al final.
