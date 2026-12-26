@@ -6,9 +6,11 @@
 // rechaza con "Authentication Failed" en mouses/teclados genéricos). Se abre
 // una sesión de bluetoothctl y se sigue, reaccionando a su salida, la misma
 // secuencia que funciona a mano:
-//   scan off -> power on, agent on, default-agent, pairable on
+//   scan off -> power on, agent NoInputNoOutput, default-agent, pairable on
 //   -> scan on y ESPERAR el [NEW]/[CHG] del dispositivo (evita "not available")
 //   -> trust -> pair -> connect -> scan off, quit
+// El agente es NoInputNoOutput para que no pregunte "Confirm passkey (yes/no)":
+// aquí nadie responde y audífonos como los Redmi Buds cancelaban.
 // Si el escaneo da org.bluez.Error.InProgress se hace scan off y se reintenta.
 
 import Quickshell
@@ -61,7 +63,7 @@ HoverPopup {
     function setupSession() {
         send("scan off")
         send("power on")
-        send("agent on")
+        send("agent NoInputNoOutput")
         send("default-agent")
         send("pairable on")
         agentFallback.restart()              // por si no llega la confirmación
@@ -127,7 +129,7 @@ HoverPopup {
 
     Process {
         id: ctl
-        command: ["bluetoothctl"]
+        command: ["bluetoothctl", "--agent", "NoInputNoOutput"]
         stdinEnabled: true
         onStarted: root.setupSession()
         stdout: SplitParser { onRead: line => root.onCtlLine(line) }
